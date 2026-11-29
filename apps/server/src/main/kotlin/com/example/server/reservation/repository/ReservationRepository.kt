@@ -12,6 +12,8 @@ import org.springframework.data.repository.query.Param
 import java.time.LocalDateTime
 
 interface ReservationRepository : JpaRepository<Reservation, Long> {
+  fun existsByGroupIdAndBookerIdNotAndStatusIn(groupId: Long, bookerId: Long, statuses: Collection<ReservationStatus>): Boolean
+
   @Query(
     """
     SELECT CASE WHEN COUNT(r) > 0 THEN true ELSE false END

@@ -19,6 +19,7 @@ import com.example.server.reservation.repository.ReservationGroupMemberRepositor
 import com.example.server.reservation.repository.ReservationRepository
 import com.example.server.reservation.types.ReservationStatus
 import com.example.server.venue.repository.VenueSeatRepository
+import org.springframework.context.ApplicationEventPublisher
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 import java.time.Duration
@@ -36,6 +37,7 @@ class ReservationCheckoutService(
   private val redisVenueSeatHoldService: RedisVenueSeatHoldService,
   private val outboxEventService: OutboxEventService,
   private val personalPaymentCancellationService: PersonalPaymentCancellationService,
+  private val applicationEventPublisher: ApplicationEventPublisher,
 ) {
   fun beginCheckoutReview(userId: Long, performanceId: Long, reviewToken: UUID): BeginCheckoutReviewMessageData {
     val scopeId = redisVenueSeatHoldService.getScopeId(userId, performanceId)
@@ -186,6 +188,7 @@ class ReservationCheckoutService(
       throw exception
     }
 
+    applicationEventPublisher.recordGroupPaymentStatus(reservation)
     return StartCheckoutMessageData.from(reservation)
   }
 
@@ -230,6 +233,7 @@ class ReservationCheckoutService(
     }
 
     recordReleasedSeatsEvents(reservation)
+    applicationEventPublisher.recordGroupPaymentStatus(reservation)
 
     return CancelCheckoutMessageData.from(reservation)
   }
@@ -249,6 +253,7 @@ class ReservationCheckoutService(
     reservation.status = ReservationStatus.EXPIRED
 
     recordReleasedSeatsEvents(reservation)
+    applicationEventPublisher.recordGroupPaymentStatus(reservation)
   }
 
   private fun existingCheckout(reservation: Reservation, groupId: Long?, userId: Long, performanceId: Long): StartCheckoutMessageData {
