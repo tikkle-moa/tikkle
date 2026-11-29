@@ -11,9 +11,10 @@ import { GROUP_QUERY_KEYS, createGroupRequestError, useCurrentGroup } from "@ent
 
 interface UsePerformanceGroupPanelProps {
   performanceId: number;
+  onGroupChange?: () => void;
 }
 
-export const usePerformanceGroupPanel = ({ performanceId }: UsePerformanceGroupPanelProps) => {
+export const usePerformanceGroupPanel = ({ performanceId, onGroupChange }: UsePerformanceGroupPanelProps) => {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const groupQuery = useCurrentGroup(performanceId);
@@ -22,7 +23,12 @@ export const usePerformanceGroupPanel = ({ performanceId }: UsePerformanceGroupP
   const openGroup = (group: NonNullable<typeof groupQuery.data>) => {
     queryClient.setQueryData(GROUP_QUERY_KEYS.current(group.performanceId), group);
     queryClient.setQueryData(GROUP_QUERY_KEYS.detail(group.groupId), group);
-    navigate(generatePath(ROUTE_PATHS.GROUP_DETAIL, { groupId: String(group.groupId) }));
+    setInviteCode("");
+    if (group.performanceId !== performanceId) {
+      navigate(generatePath(ROUTE_PATHS.PERFORMANCE_DETAIL, { performanceId: String(group.performanceId) }));
+    } else {
+      onGroupChange?.();
+    }
   };
 
   const createMutation = useMutation({
@@ -49,12 +55,6 @@ export const usePerformanceGroupPanel = ({ performanceId }: UsePerformanceGroupP
     },
   });
 
-  const handleOpenGroup = () => {
-    if (!groupQuery.data) return;
-    queryClient.setQueryData(GROUP_QUERY_KEYS.detail(groupQuery.data.groupId), groupQuery.data);
-    navigate(generatePath(ROUTE_PATHS.GROUP_DETAIL, { groupId: String(groupQuery.data.groupId) }));
-  };
-
   return {
     group: groupQuery.data,
     isLoading: groupQuery.isPending,
@@ -65,7 +65,6 @@ export const usePerformanceGroupPanel = ({ performanceId }: UsePerformanceGroupP
     handleInviteCodeChange: setInviteCode,
     handleCreateGroup: () => createMutation.mutate(),
     handleJoinGroup: () => joinMutation.mutate(),
-    handleOpenGroup,
     handleRefresh: () => void groupQuery.refetch(),
   };
 };

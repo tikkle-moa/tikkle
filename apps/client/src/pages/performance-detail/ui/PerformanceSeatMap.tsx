@@ -1,4 +1,4 @@
-import { memo } from "react";
+import { memo, useState } from "react";
 
 import type { BeginCheckoutReviewMessageData } from "@tikkle/api-types";
 
@@ -33,6 +33,14 @@ const PerformanceSeatMap = ({ performance, venueDetail, onCheckout }: Performanc
     selectSeats,
   } = usePerformanceSeatMap();
 
+  const [seatScopeVersion, setSeatScopeVersion] = useState(0);
+  const handleGroupChange = () => {
+    setSelectedSeatIds(new Set());
+    setVenueSeatStates(new Map());
+    setSeatOperationState({ status: "idle" });
+    setSeatScopeVersion((version) => version + 1);
+  };
+
   const isAvailable = performance.status === "AVAILABLE";
 
   return (
@@ -49,9 +57,10 @@ const PerformanceSeatMap = ({ performance, venueDetail, onCheckout }: Performanc
       />
 
       <div className="min-w-0 space-y-4 lg:sticky lg:top-6">
-        <PerformanceGroupPanel performanceId={performance.id} />
+        <PerformanceGroupPanel performanceId={performance.id} onGroupChange={handleGroupChange} />
         {isAvailable && (
           <PerformanceSeatHoldPanel
+            key={seatScopeVersion}
             performanceId={performance.id}
             venueSeats={venueDetail.venueSeats}
             venueSeatStates={venueSeatStates}

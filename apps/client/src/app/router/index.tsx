@@ -6,7 +6,7 @@ import { ConcertDetailPage } from "@pages/concert-detail";
 import { ConcertEditPage } from "@pages/concert-edit";
 import { ConcertListPage } from "@pages/concert-list";
 import { ConcertNewPage } from "@pages/concert-new";
-import { GroupDetailPage } from "@pages/group-detail";
+import { GroupInviteRoute } from "@pages/group-invite";
 import { HomePage } from "@pages/home";
 import { LoginPage } from "@pages/login";
 import { FavoritePage, MyPage, MyReservationDetailPage, MyReservationPage } from "@pages/my";
@@ -52,7 +52,8 @@ export const router = createBrowserRouter([
             element: <AuthGuard />,
             children: [
               { path: ROUTE_PATHS.PERFORMANCE_DETAIL, element: <PerformanceDetailPage /> },
-              { path: ROUTE_PATHS.GROUP_DETAIL, element: <GroupDetailPage /> },
+              { path: ROUTE_PATHS.GROUP_INVITE, element: <GroupInviteRoute /> },
+              { path: ROUTE_PATHS.LEGACY_GROUP_INVITE, element: <GroupInviteRoute /> },
             ],
           },
           {

@@ -1,27 +1,17 @@
-import { ArrowRight, ChevronDown, Crown, RefreshCw, Users } from "lucide-react";
+import { ChevronDown, RefreshCw, Users } from "lucide-react";
 
-import ProfileImage from "@shared/ui/ProfileImage";
+import { GroupManagement } from "@features/manage-group";
 
 import { usePerformanceGroupPanel } from "../model/use-performance-group-panel";
 
 interface PerformanceGroupPanelProps {
   performanceId: number;
+  onGroupChange?: () => void;
 }
 
-const PerformanceGroupPanel = ({ performanceId }: PerformanceGroupPanelProps) => {
-  const {
-    group,
-    isLoading,
-    isError,
-    isCreating,
-    isJoining,
-    inviteCode,
-    handleInviteCodeChange,
-    handleCreateGroup,
-    handleJoinGroup,
-    handleOpenGroup,
-    handleRefresh,
-  } = usePerformanceGroupPanel({ performanceId });
+const PerformanceGroupPanel = ({ performanceId, onGroupChange }: PerformanceGroupPanelProps) => {
+  const { group, isLoading, isError, isCreating, isJoining, inviteCode, handleInviteCodeChange, handleCreateGroup, handleJoinGroup, handleRefresh } =
+    usePerformanceGroupPanel({ performanceId, onGroupChange });
 
   return (
     <details open className="group overflow-hidden rounded-3xl border border-violet-100 bg-white shadow-lg shadow-violet-100/40">
@@ -48,20 +38,12 @@ const PerformanceGroupPanel = ({ performanceId }: PerformanceGroupPanelProps) =>
             </button>
           </p>
         ) : group ? (
-          <ul className="space-y-3" aria-label="그룹원">
-            {group.members.map((member) => (
-              <li className="flex items-center gap-2.5" key={member.userId}>
-                <ProfileImage alt={`${member.nickname} 프로필 이미지`} className="size-9" src={member.profileImageUrl} />
-                <span className="min-w-0 grow truncate text-sm font-semibold text-gray-800">{member.nickname}</span>
-                {member.isLeader && (
-                  <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2 py-1 text-[10px] font-bold text-amber-700">
-                    <Crown aria-hidden="true" className="size-3" />
-                    그룹장
-                  </span>
-                )}
-              </li>
-            ))}
-          </ul>
+          <div className="space-y-3">
+            <button className="flex items-center gap-1 text-xs font-semibold text-violet-700" onClick={handleRefresh} type="button">
+              <RefreshCw aria-hidden="true" className="size-3" /> 그룹 정보 새로고침
+            </button>
+            <GroupManagement key={group.groupId} group={group} onLeave={onGroupChange} />
+          </div>
         ) : (
           <div>
             <p className="text-sm font-bold text-gray-900">그룹을 만들거나 초대 코드로 참여해 보세요</p>
@@ -69,16 +51,7 @@ const PerformanceGroupPanel = ({ performanceId }: PerformanceGroupPanelProps) =>
           </div>
         )}
 
-        {group ? (
-          <button
-            className="bg-brand-primary inline-flex shrink-0 items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-bold text-white transition hover:bg-violet-700"
-            onClick={handleOpenGroup}
-            type="button"
-          >
-            그룹 관리
-            <ArrowRight aria-hidden="true" className="size-4" />
-          </button>
-        ) : !isError ? (
+        {!group && !isError ? (
           <div className="flex w-full flex-col gap-2">
             <button
               className="bg-brand-primary inline-flex shrink-0 items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-bold text-white transition hover:bg-violet-700 disabled:cursor-not-allowed disabled:opacity-50"
