@@ -10,6 +10,7 @@ import type {
   GetPaymentOrderCommand,
   GroupChatCommand,
   GroupChatEvent,
+  GroupPaymentStatusEvent,
   HoldVenueSeatsCommand,
   HoldVenueSeatsMessage,
   PaymentOrderMessage,
@@ -28,6 +29,10 @@ export type StompRecoveryPhase = "idle" | "refresh-on-next-failure" | "reconnect
 
 interface StompPaths {
   "/stomp-errors": object;
+  "/groups/{groupId}/payment-status": {
+    message: GroupPaymentStatusEvent;
+    path: { groupId: number };
+  };
   "/groups/chat": {
     command: GroupChatCommand;
   };
