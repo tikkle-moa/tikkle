@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 
 import type { PerformanceResponse } from "@entities/performance";
 import type { VenueDetailResponse, VenueSeatResponse } from "@entities/venue";
@@ -6,7 +6,30 @@ import type { VenueDetailResponse, VenueSeatResponse } from "@entities/venue";
 import PerformanceSeatMap from "@pages/performance-detail/ui/PerformanceSeatMap";
 
 vi.mock("@pages/performance-detail/ui/PerformanceGroupPanel", () => ({
-  default: () => <section aria-label="그룹 예매" />,
+  default: ({ onGroupChange }: { onGroupChange: () => void }) => (
+    <section aria-label="그룹 예매">
+      <button onClick={onGroupChange}>그룹 바꾸기</button>
+    </section>
+  ),
+}));
+
+vi.mock("@pages/performance-detail/ui/PerformanceSeatHoldPanel", () => ({
+  default: ({
+    setGroupPaymentInProgress,
+    selectedSeatIds,
+    setSelectedSeatIds,
+  }: {
+    setGroupPaymentInProgress: (value: boolean) => void;
+    selectedSeatIds: Set<number>;
+    setSelectedSeatIds: (value: Set<number>) => void;
+  }) => (
+    <aside aria-label="좌석 선택 및 Hold">
+      <button onClick={() => setGroupPaymentInProgress(true)}>결제 시작</button>
+      <button onClick={() => setGroupPaymentInProgress(false)}>결제 종료</button>
+      <button onClick={() => setSelectedSeatIds(new Set([1]))}>좌석 선택</button>
+      <output aria-label="선택 좌석 수">{selectedSeatIds.size}</output>
+    </aside>
+  ),
 }));
 
 const performance = {
@@ -77,6 +100,29 @@ describe("PerformanceSeatMap", () => {
     render(<PerformanceSeatMap performance={{ ...performance, status: "AVAILABLE" }} venueDetail={venueDetail} />);
 
     expect(screen.getByRole("complementary", { name: "좌석 선택 및 Hold" })).toBeInTheDocument();
+  });
+
+  it("그룹 결제 중에는 지도만 잠그고 종료하면 지도 조작을 다시 연다", () => {
+    render(<PerformanceSeatMap performance={{ ...performance, status: "AVAILABLE" }} venueDetail={venueDetail} />);
+
+    const mapTitle = screen.getByRole("heading", { name: "좌석 배치 정보" });
+    fireEvent.click(screen.getByRole("button", { name: "결제 시작" }));
+    expect(screen.getByText("그룹원이 결제 중이에요").closest("[role=status]")).not.toBeNull();
+    expect(mapTitle.closest("[inert]")).not.toBeNull();
+    expect(screen.getByRole("region", { name: "그룹 예매" }).closest("[inert]")).toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: "결제 종료" }));
+    expect(screen.queryByText("그룹원이 결제 중이에요")).not.toBeInTheDocument();
+    expect(mapTitle.closest("[inert]")).toBeNull();
+  });
+
+  it("그룹이 바뀌면 기존 좌석 선택을 초기화한다", () => {
+    render(<PerformanceSeatMap performance={{ ...performance, status: "AVAILABLE" }} venueDetail={venueDetail} />);
+    fireEvent.click(screen.getByRole("button", { name: "좌석 선택" }));
+    expect(screen.getByLabelText("선택 좌석 수")).toHaveTextContent("1");
+
+    fireEvent.click(screen.getByRole("button", { name: "그룹 바꾸기" }));
+    expect(screen.getByLabelText("선택 좌석 수")).toHaveTextContent("0");
   });
 
   it("예매할 수 없는 회차에서는 좌석 Hold callback을 연결하지 않는다", () => {

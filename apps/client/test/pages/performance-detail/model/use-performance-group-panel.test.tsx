@@ -42,7 +42,7 @@ const failure = (status: number, message: string) => ({
 });
 
 const GroupPanelProbe = () => {
-  const { group, handleCreateGroup, inviteCode, handleInviteCodeChange, handleJoinGroup, handleOpenGroup, handleRefresh } = usePerformanceGroupPanel({
+  const { group, handleCreateGroup, inviteCode, handleInviteCodeChange, handleJoinGroup, handleRefresh } = usePerformanceGroupPanel({
     performanceId: 5,
   });
   return (
@@ -50,7 +50,6 @@ const GroupPanelProbe = () => {
       <input aria-label="초대 코드 입력" onChange={(event) => handleInviteCodeChange(event.target.value)} value={inviteCode} />
       <button onClick={handleCreateGroup}>그룹 생성 요청</button>
       <button onClick={handleJoinGroup}>초대 코드 참여 요청</button>
-      <button onClick={handleOpenGroup}>기존 그룹 열기</button>
       <button onClick={handleRefresh}>그룹 새로고침</button>
       <output data-testid="group-id">{group?.groupId ?? "없음"}</output>
     </>
@@ -93,24 +92,26 @@ describe("usePerformanceGroupPanel", () => {
     mockPost.mockResolvedValue(success(membership));
   });
 
-  it("그룹 생성 성공 후 관리 화면으로 이동한다", async () => {
+  it("그룹 생성 성공 후 같은 회차에서 그룹을 표시한다", async () => {
     const user = userEvent.setup();
     renderHookPage();
 
     await user.click(screen.getByRole("button", { name: "그룹 생성 요청" }));
 
-    expect(await screen.findByTestId("current-path")).toHaveTextContent("/groups/21");
+    await waitFor(() => expect(screen.getByTestId("group-id")).toHaveTextContent("21"));
+    expect(screen.getByTestId("current-path")).toHaveTextContent("/performances/5");
     expect(mockPost).toHaveBeenCalledWith("/api/groups", { body: { performanceId: 5 } });
   });
 
-  it("초대 코드 참여 성공 후 그룹 관리 화면으로 이동한다", async () => {
+  it("초대 코드 참여 성공 후 같은 회차에서 그룹을 표시한다", async () => {
     const user = userEvent.setup();
     renderHookPage();
 
     await user.type(screen.getByRole("textbox", { name: "초대 코드 입력" }), " abcd2345 ");
     await user.click(screen.getByRole("button", { name: "초대 코드 참여 요청" }));
 
-    expect(await screen.findByTestId("current-path")).toHaveTextContent("/groups/21");
+    await waitFor(() => expect(screen.getByTestId("group-id")).toHaveTextContent("21"));
+    expect(screen.getByTestId("current-path")).toHaveTextContent("/performances/5");
     expect(mockPost).toHaveBeenCalledWith("/api/groups/join", { body: { inviteCode: "abcd2345" } });
   });
   it("다른 회차 그룹에 참여하면 응답 회차의 캐시만 갱신한다", async () => {
@@ -120,7 +121,7 @@ describe("usePerformanceGroupPanel", () => {
     renderHookPage(queryClient);
     await user.type(screen.getByRole("textbox", { name: "초대 코드 입력" }), "abcd2345");
     await user.click(screen.getByRole("button", { name: "초대 코드 참여 요청" }));
-    await screen.findByText("/groups/21");
+    await screen.findByText("/performances/9");
     expect(queryClient.getQueryData(["groups", "current", 9])).toEqual({ ...membership, performanceId: 9 });
     expect(queryClient.getQueryData(["groups", "current", 5])).toBeNull();
   });
@@ -152,27 +153,14 @@ describe("usePerformanceGroupPanel", () => {
     await waitFor(() => expect(mockToastError).toHaveBeenCalledWith("그룹에 참여하지 못했습니다."));
   });
 
-  it("활성 그룹 조회 결과가 있으면 캐시한 뒤 관리 화면으로 이동하고 새로고침한다", async () => {
+  it("활성 그룹을 표시하고 수동으로 새로고침한다", async () => {
     const user = userEvent.setup();
     mockGet.mockResolvedValue(success(membership));
-    const { queryClient } = renderHookPage();
+    renderHookPage();
 
     await waitFor(() => expect(screen.getByTestId("group-id")).toHaveTextContent("21"));
     await user.click(screen.getByRole("button", { name: "그룹 새로고침" }));
     await waitFor(() => expect(mockGet).toHaveBeenCalledTimes(2));
-    await user.click(screen.getByRole("button", { name: "기존 그룹 열기" }));
-    expect(screen.getByTestId("current-path")).toHaveTextContent("/groups/21");
-    expect(queryClient.getQueryData(["groups", "detail", 21])).toEqual(membership);
-  });
-
-  it("그룹 데이터가 없는 동안 관리 화면 열기는 건너뛰고 새로고침은 조회를 다시 요청한다", async () => {
-    const user = userEvent.setup();
-    mockGet.mockImplementation(() => new Promise(() => {}));
-    renderHookPage();
-
-    await user.click(screen.getByRole("button", { name: "기존 그룹 열기" }));
     expect(screen.getByTestId("current-path")).toHaveTextContent("/performances/5");
-    expect(mockPost).not.toHaveBeenCalled();
-    expect(mockGet).toHaveBeenCalledOnce();
   });
 });
