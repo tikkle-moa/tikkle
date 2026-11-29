@@ -38,6 +38,7 @@ import org.mockito.BDDMockito.willThrow
 import org.mockito.InjectMocks
 import org.mockito.Mock
 import org.mockito.junit.jupiter.MockitoExtension
+import org.springframework.context.ApplicationEventPublisher
 import java.math.BigDecimal
 import java.time.LocalDateTime
 import java.util.Optional
@@ -62,6 +63,8 @@ class ReservationCheckoutServiceTest {
   @Mock lateinit var outboxEventService: OutboxEventService
 
   @Mock lateinit var reservationGroupMemberRepository: ReservationGroupMemberRepository
+
+  @Mock lateinit var applicationEventPublisher: ApplicationEventPublisher
 
   @InjectMocks lateinit var service: ReservationCheckoutService
 
@@ -94,6 +97,9 @@ class ReservationCheckoutServiceTest {
     )
 
     service.startCheckout(USER_ID, PERFORMANCE_ID, REVIEW_TOKEN)
+    org.mockito.Mockito.verify(applicationEventPublisher).publishEvent(
+      GroupPaymentStatusEvent(GroupPaymentStatusEventData(7L, USER_ID, ReservationStatus.PAYMENT_PENDING)),
+    )
     val saved = org.mockito.Mockito.mockingDetails(reservationGroupMemberRepository).invocations.single { it.method.name == "saveAll" }
       .arguments[0] as List<*>
     val snapshot = saved.single() as ReservationGroupMember
