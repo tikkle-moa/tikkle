@@ -45,7 +45,7 @@ const failure = (status: number, message = "요청에 실패했습니다.") => (
 const onLeave = vi.fn();
 const useGroupManagementProbe = () => useManageGroup({ group: membership, onLeave });
 
-const createWrapper = (_path: string) => {
+const createWrapper = () => {
   const queryClient = new QueryClient();
   const wrapper = ({ children }: PropsWithChildren) => <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>;
   return { wrapper, queryClient };
@@ -67,7 +67,7 @@ describe("useManageGroup", () => {
   it("그룹장이 확인한 강퇴 요청은 그룹 멤버 API를 호출하고 캐시를 갱신한다", async () => {
     const updatedMembership = { ...membership, members: [membership.members[0]] };
     mockDelete.mockResolvedValueOnce(success(updatedMembership));
-    const { wrapper, queryClient } = createWrapper("/groups/21");
+    const { wrapper, queryClient } = createWrapper();
     const { result } = renderHook(useGroupManagementProbe, { wrapper });
 
     act(() => result.current.handleKickMember(8, "일행"));
@@ -79,14 +79,13 @@ describe("useManageGroup", () => {
         params: { path: { groupId: 21, memberUserId: 8 } },
       }),
     );
-    expect(queryClient.getQueryData(["groups", "detail", 21])).toEqual(updatedMembership);
     expect(queryClient.getQueryData(["groups", "current", 5])).toEqual(updatedMembership);
     expect(mockToastSuccess).toHaveBeenCalledWith("그룹원을 내보냈습니다.");
     expect(result.current.confirmation).toBeNull();
   });
 
   it("그룹장이 아닌 사용자와 본인은 강퇴 대상으로 선택할 수 없다", async () => {
-    const { wrapper } = createWrapper("/groups/21");
+    const { wrapper } = createWrapper();
     const { result, rerender } = renderHook(useGroupManagementProbe, { wrapper });
 
     act(() => result.current.handleKickMember(3, "그룹장"));
@@ -105,7 +104,7 @@ describe("useManageGroup", () => {
 
   it("강퇴 실패 응답과 네트워크 예외를 각각 안내한다", async () => {
     mockDelete.mockResolvedValueOnce(failure(409, "그룹원을 내보내지 못했습니다: 이미 예매 중입니다."));
-    const first = createWrapper("/groups/21");
+    const first = createWrapper();
     const firstHook = renderHook(useGroupManagementProbe, { wrapper: first.wrapper });
     act(() => firstHook.result.current.handleKickMember(8, "일행"));
     act(() => firstHook.result.current.handleConfirmAction());
@@ -114,7 +113,7 @@ describe("useManageGroup", () => {
 
     vi.clearAllMocks();
     mockDelete.mockRejectedValueOnce("network failure");
-    const second = createWrapper("/groups/21");
+    const second = createWrapper();
     const secondHook = renderHook(useGroupManagementProbe, { wrapper: second.wrapper });
     act(() => secondHook.result.current.handleKickMember(8, "일행"));
     act(() => secondHook.result.current.handleConfirmAction());
@@ -122,7 +121,7 @@ describe("useManageGroup", () => {
   });
 
   it("탈퇴 확인 전에는 요청하지 않고 확인하면 그룹 캐시를 비우고 회차로 이동한다", async () => {
-    const { wrapper, queryClient } = createWrapper("/groups/21");
+    const { wrapper, queryClient } = createWrapper();
     const { result } = renderHook(useGroupManagementProbe, { wrapper });
     queryClient.setQueryData(["groups", "current", 5], membership);
 
@@ -139,13 +138,12 @@ describe("useManageGroup", () => {
     await waitFor(() => expect(onLeave).toHaveBeenCalledOnce());
     expect(mockDelete).toHaveBeenCalledWith("/api/groups/{groupId}/leave", { params: { path: { groupId: 21 } } });
     expect(queryClient.getQueryData(["groups", "current", 5])).toBeNull();
-    expect(queryClient.getQueryData(["groups", "detail", 21])).toBeUndefined();
     expect(mockToastSuccess).toHaveBeenCalledWith("그룹에서 나왔습니다.");
   });
 
   it("탈퇴 실패 응답과 네트워크 예외를 각각 안내한다", async () => {
     mockDelete.mockResolvedValueOnce(failure(409, "그룹에서 나갈 수 없습니다."));
-    const first = createWrapper("/groups/21");
+    const first = createWrapper();
     const firstHook = renderHook(useGroupManagementProbe, { wrapper: first.wrapper });
     act(() => firstHook.result.current.handleLeaveGroup());
     act(() => firstHook.result.current.handleConfirmAction());
@@ -154,7 +152,7 @@ describe("useManageGroup", () => {
 
     vi.clearAllMocks();
     mockDelete.mockRejectedValueOnce("network failure");
-    const second = createWrapper("/groups/21");
+    const second = createWrapper();
     const secondHook = renderHook(useGroupManagementProbe, { wrapper: second.wrapper });
     act(() => secondHook.result.current.handleLeaveGroup());
     act(() => secondHook.result.current.handleConfirmAction());
@@ -162,7 +160,7 @@ describe("useManageGroup", () => {
   });
 
   it("초대 링크와 코드를 클립보드에 복사하고 복사 실패를 안내한다", async () => {
-    const { wrapper } = createWrapper("/groups/21");
+    const { wrapper } = createWrapper();
     const { result } = renderHook(useGroupManagementProbe, { wrapper });
 
     await act(async () => {

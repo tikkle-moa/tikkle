@@ -7,8 +7,7 @@ import userEvent from "@testing-library/user-event";
 
 import { useGroupInvite } from "@pages/group-invite/model/use-group-invite";
 
-const { mockGet, mockPost, mockToastError, mockToastSuccess } = vi.hoisted(() => ({
-  mockGet: vi.fn(),
+const { mockPost, mockToastError, mockToastSuccess } = vi.hoisted(() => ({
   mockPost: vi.fn(),
   mockToastError: vi.fn(),
   mockToastSuccess: vi.fn(),
@@ -16,7 +15,6 @@ const { mockGet, mockPost, mockToastError, mockToastSuccess } = vi.hoisted(() =>
 
 vi.mock("@shared/api", () => ({
   apiClient: {
-    GET: mockGet,
     POST: mockPost,
   },
 }));
@@ -60,7 +58,7 @@ const ChangeInviteCode = () => {
 };
 
 const createWrapper = (
-  initialEntry = "/groups/21?inviteCode=abcd2345",
+  initialEntry = "/groups/invite?inviteCode=abcd2345",
   queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } }),
 ) => {
   const wrapper = ({ children }: PropsWithChildren) => (
@@ -68,21 +66,12 @@ const createWrapper = (
       <MemoryRouter initialEntries={[initialEntry]}>
         <Routes>
           <Route
-            path="/groups/:groupId"
-            element={
-              <>
-                {children}
-                <CurrentLocation />
-                <ChangeInviteCode />
-              </>
-            }
-          />
-          <Route
             path="/groups/invite"
             element={
               <>
                 {children}
                 <CurrentLocation />
+                <ChangeInviteCode />
               </>
             }
           />
@@ -97,62 +86,29 @@ const createWrapper = (
 describe("useGroupInvite", () => {
   beforeEach(() => {
     vi.resetAllMocks();
-    mockGet.mockResolvedValue(success(membership));
     mockPost.mockResolvedValue(success(membership));
   });
 
-  it.each(["/groups/invite", "/groups/21"])("초대 링크 %s에서 코드로 참여하고 공연 회차로 이동한다", async (path) => {
-    if (path === "/groups/21") mockGet.mockResolvedValueOnce(failure(403));
-    const { wrapper, queryClient } = createWrapper(`${path}?inviteCode=abcd2345`);
+  it("초대 링크에서 코드로 참여하고 공연 회차로 이동한다", async () => {
+    const { wrapper, queryClient } = createWrapper();
     renderHook(() => useGroupInvite(), { wrapper });
 
     await waitFor(() => expect(screen.getByTestId("current-location")).toHaveTextContent("/performances/5"));
 
     expect(mockPost).toHaveBeenCalledWith("/api/groups/join", { body: { inviteCode: "abcd2345" } });
-    expect(queryClient.getQueryData(["groups", "detail", 21])).toEqual(membership);
     expect(queryClient.getQueryData(["groups", "current", 5])).toEqual(membership);
     expect(mockToastSuccess).toHaveBeenCalledWith("그룹에 참여했습니다.");
   });
 
-  it("기존 링크를 연 그룹원은 재참여 요청 없이 공연 회차로 이동한다", async () => {
-    const { wrapper } = createWrapper();
-    renderHook(() => useGroupInvite(), { wrapper });
-
-    await waitFor(() => expect(screen.getByTestId("current-location")).toHaveTextContent("/performances/5"));
-    expect(mockPost).not.toHaveBeenCalled();
-  });
-
-  it("초대 코드가 없는 주소에서는 자동으로 참여하지 않는다", async () => {
-    const { wrapper } = createWrapper("/groups/21");
-    renderHook(() => useGroupInvite(), { wrapper });
-
-    await waitFor(() => expect(screen.getByTestId("current-location")).toHaveTextContent("/performances/5"));
-    expect(mockPost).not.toHaveBeenCalled();
-  });
-
-  it("잘못된 그룹 ID이면 그룹 조회와 초대 참여를 건너뛴다", async () => {
-    const { wrapper } = createWrapper("/groups/invalid?inviteCode=abcd2345");
+  it("초대 코드가 없으면 참여하지 않는다", () => {
+    const { wrapper } = createWrapper("/groups/invite");
     const { result } = renderHook(() => useGroupInvite(), { wrapper });
 
-    await waitFor(() => expect(result.current.isPending).toBe(false));
-    expect(mockGet).not.toHaveBeenCalled();
-    expect(mockPost).not.toHaveBeenCalled();
-  });
-
-  it.each([
-    ["일반 조회 오류", () => mockGet.mockRejectedValueOnce(new Error("네트워크 오류"))],
-    ["초대 코드가 잘못된 그룹 오류", () => mockGet.mockResolvedValueOnce(failure(404, "그룹을 찾을 수 없습니다."))],
-  ])("%s이면 초대 자동 참여를 시도하지 않는다", async (_name, arrange) => {
-    arrange();
-    const { wrapper } = createWrapper();
-    const { result } = renderHook(() => useGroupInvite(), { wrapper });
-
-    await waitFor(() => expect(result.current.errorMessage).toBeDefined());
+    expect(result.current.isPending).toBe(false);
     expect(mockPost).not.toHaveBeenCalled();
   });
 
   it("참여 요청이 진행 중 링크 코드가 바뀌어도 요청을 중복 전송하지 않는다", async () => {
-    mockGet.mockResolvedValueOnce(failure(403)).mockResolvedValueOnce(failure(403));
     let resolveJoin: ((value: unknown) => void) | undefined;
     mockPost.mockImplementation(() => new Promise((resolve) => (resolveJoin = resolve)));
     const { wrapper } = createWrapper();
@@ -168,7 +124,6 @@ describe("useGroupInvite", () => {
   });
 
   it("참여 API 오류와 네트워크 예외를 구분해 안내한다", async () => {
-    mockGet.mockResolvedValueOnce(failure(403));
     mockPost.mockResolvedValueOnce(failure(410, "초대 코드가 만료됐습니다."));
     const first = createWrapper();
     const firstHook = renderHook(() => useGroupInvite(), { wrapper: first.wrapper });
@@ -178,7 +133,6 @@ describe("useGroupInvite", () => {
     firstHook.unmount();
 
     vi.clearAllMocks();
-    mockGet.mockResolvedValueOnce(failure(403));
     mockPost.mockRejectedValueOnce("network failure");
     const second = createWrapper();
     renderHook(() => useGroupInvite(), { wrapper: second.wrapper });

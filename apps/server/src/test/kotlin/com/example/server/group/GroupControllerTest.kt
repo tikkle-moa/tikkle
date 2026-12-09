@@ -72,17 +72,6 @@ class GroupControllerTest {
   }
 
   @Test
-  fun `초대 코드 참여는 변경된 그룹 스냅샷을 반환한다`() {
-    val snapshot = snapshot()
-    given(groupService.joinGroup(USER_ID, GROUP_ID, INVITE_CODE)).willReturn(snapshot)
-
-    val response = controller.joinGroup(GROUP_ID, JoinGroupRequest(INVITE_CODE), loginUser())
-
-    assertThat(response.statusCode).isEqualTo(HttpStatus.OK)
-    assertThat(response.body?.data).isEqualTo(snapshot)
-  }
-
-  @Test
   fun `그룹 ID 없이 초대 코드로 그룹에 참여한다`() {
     val snapshot = snapshot()
     given(groupService.joinGroupByInviteCode(USER_ID, INVITE_CODE)).willReturn(snapshot)
@@ -142,12 +131,6 @@ class GroupControllerTest {
       LoginUserResult::class.java,
     )
     val createMethod = GroupController::class.java.getDeclaredMethod("createGroup", CreateGroupRequest::class.java, LoginUserResult::class.java)
-    val joinMethod = GroupController::class.java.getDeclaredMethod(
-      "joinGroup",
-      Long::class.javaPrimitiveType,
-      JoinGroupRequest::class.java,
-      LoginUserResult::class.java,
-    )
     val joinByCodeMethod = GroupController::class.java.getDeclaredMethod(
       "joinGroupByInviteCode",
       JoinGroupRequest::class.java,
@@ -169,7 +152,6 @@ class GroupControllerTest {
     assertThat(getCurrentMethod.getAnnotation(GetMapping::class.java).value).containsExactly("/current")
     assertThat(currentGroupPerformanceId.value).isEqualTo("performanceId")
     assertThat(createMethod.getAnnotation(PostMapping::class.java).value).isEmpty()
-    assertThat(joinMethod.getAnnotation(PostMapping::class.java).value).containsExactly("/{groupId}/join")
     assertThat(joinByCodeMethod.getAnnotation(PostMapping::class.java).value).containsExactly("/join")
     assertThat(leaveMethod.getAnnotation(DeleteMapping::class.java).value).containsExactly("/{groupId}/leave")
     assertThat(kickMethod.getAnnotation(DeleteMapping::class.java).value).containsExactly("/{groupId}/members/{memberUserId}")

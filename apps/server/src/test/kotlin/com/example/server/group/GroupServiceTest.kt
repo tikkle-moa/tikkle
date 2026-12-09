@@ -269,7 +269,7 @@ class GroupServiceTest {
       }
     }
 
-    val result = service.joinGroup(USER_ID, GROUP_ID, INVITE_CODE)
+    val result = service.joinGroupByInviteCode(USER_ID, INVITE_CODE)
 
     assertThat(result.members).hasSize(2)
     assertThat(result.leaderUserId).isEqualTo(LEADER_ID)
@@ -306,20 +306,7 @@ class GroupServiceTest {
     given(groupRepository.findByInviteCodeForUpdate(INVITE_CODE)).willReturn(null)
 
     val exception = assertThrows<CustomException> {
-      service.joinGroup(USER_ID, GROUP_ID, INVITE_CODE)
-    }
-
-    assertThat(exception.errorCode).isEqualTo(ErrorCode.NOT_FOUND)
-    then(groupMemberRepository).shouldHaveNoInteractions()
-  }
-
-  @Test
-  fun `초대 코드가 다른 그룹의 것이면 참여를 거부한다`() {
-    given(userRepository.findByIdForUpdate(USER_ID)).willReturn(user(USER_ID))
-    given(groupRepository.findByInviteCodeForUpdate(INVITE_CODE)).willReturn(group(performance()))
-
-    val exception = assertThrows<CustomException> {
-      service.joinGroup(USER_ID, GROUP_ID + 1, INVITE_CODE)
+      service.joinGroupByInviteCode(USER_ID, INVITE_CODE)
     }
 
     assertThat(exception.errorCode).isEqualTo(ErrorCode.NOT_FOUND)
@@ -333,7 +320,7 @@ class GroupServiceTest {
     given(groupRepository.findByInviteCodeForUpdate(INVITE_CODE)).willReturn(group)
 
     val exception = assertThrows<CustomException> {
-      service.joinGroup(USER_ID, GROUP_ID, INVITE_CODE)
+      service.joinGroupByInviteCode(USER_ID, INVITE_CODE)
     }
 
     assertThat(exception.errorCode).isEqualTo(ErrorCode.CONFLICT)
@@ -352,7 +339,7 @@ class GroupServiceTest {
     given(groupMemberRepository.findAllByGroupId(GROUP_ID)).willReturn(members)
 
     val exception = assertThrows<CustomException> {
-      service.joinGroup(USER_ID, GROUP_ID, INVITE_CODE)
+      service.joinGroupByInviteCode(USER_ID, INVITE_CODE)
     }
 
     assertThat(exception.errorCode).isEqualTo(ErrorCode.CONFLICT)
@@ -367,7 +354,7 @@ class GroupServiceTest {
     given(groupMemberRepository.findActiveGroupIdByUserIdAndPerformanceId(USER_ID, PERFORMANCE_ID)).willReturn(GROUP_ID)
 
     val exception = assertThrows<CustomException> {
-      service.joinGroup(USER_ID, GROUP_ID, INVITE_CODE)
+      service.joinGroupByInviteCode(USER_ID, INVITE_CODE)
     }
 
     assertThat(exception.errorCode).isEqualTo(ErrorCode.CONFLICT)
@@ -381,7 +368,7 @@ class GroupServiceTest {
     given(groupMemberRepository.findActiveGroupIdByUserIdAndPerformanceId(USER_ID, PERFORMANCE_ID)).willReturn(GROUP_ID + 1)
 
     val exception = assertThrows<CustomException> {
-      service.joinGroup(USER_ID, GROUP_ID, INVITE_CODE)
+      service.joinGroupByInviteCode(USER_ID, INVITE_CODE)
     }
 
     assertThat(exception.errorCode).isEqualTo(ErrorCode.CONFLICT)
@@ -401,7 +388,7 @@ class GroupServiceTest {
       invocation.getArgument<GroupMember>(0).apply { members.add(this) }
     }
 
-    val result = service.joinGroup(USER_ID, GROUP_ID, INVITE_CODE)
+    val result = service.joinGroupByInviteCode(USER_ID, INVITE_CODE)
 
     assertThat(result.leaderUserId).isEqualTo(OWNER_ID)
     assertThat(result.members.first().isLeader).isTrue()
@@ -419,7 +406,7 @@ class GroupServiceTest {
       invocation.getArgument<GroupMember>(0).apply { members.add(this) }
     }
 
-    val result = service.joinGroup(USER_ID, GROUP_ID, INVITE_CODE)
+    val result = service.joinGroupByInviteCode(USER_ID, INVITE_CODE)
 
     assertThat(result.leaderUserId).isEqualTo(USER_ID)
     assertThat(result.members.single().isLeader).isTrue()
