@@ -48,6 +48,8 @@ const findSubscription = (subscriptions: SubscriptionConfig[], suffix: string) =
   return subscription;
 };
 
+const ignoreGroupPaymentStatus = vi.fn();
+
 const requestIdRefs = () => ({
   performanceSeatRequestIdsRef: {
     current: {
@@ -74,6 +76,7 @@ describe("usePerformanceSeatSubscriptions", () => {
       usePerformanceSeatSubscriptions({
         performanceId: 10,
         setGroupId: vi.fn(),
+        setGroupPaymentInProgress: ignoreGroupPaymentStatus,
         ...requestIdRefs(),
         handleRefreshFinish: vi.fn(),
         setSelectedSeatIds: vi.fn(),
@@ -104,6 +107,7 @@ describe("usePerformanceSeatSubscriptions", () => {
           performanceId,
           ...refs,
           setGroupId,
+          setGroupPaymentInProgress: ignoreGroupPaymentStatus,
           setSelectedSeatIds,
           handleRefreshFinish: vi.fn(),
           setServerTimeOffset: vi.fn(),
@@ -126,6 +130,69 @@ describe("usePerformanceSeatSubscriptions", () => {
     expect(setGroupId).toHaveBeenCalledTimes(1);
   });
 
+  it("진입 시 진행 중 결제를 복원하고 종료 알림 후 좌석 재조회가 끝나면 잠금을 해제한다", () => {
+    const { client, subscriptions, unsubscribe } = createClient();
+    act(() => useStompStore.setState({ stompClient: client as never, connectionStatus: "connected" }));
+    const setGroupPaymentInProgress = vi.fn();
+    const refs = requestIdRefs();
+
+    renderHook(() =>
+      usePerformanceSeatSubscriptions({
+        ...refs,
+        performanceId: 10,
+        setGroupId: vi.fn(),
+        setGroupPaymentInProgress,
+        handleRefreshFinish: vi.fn(),
+        setSelectedSeatIds: vi.fn(),
+        setServerTimeOffset: vi.fn(),
+        setSeatOperationState: vi.fn(),
+        setBookedSeatIds: vi.fn(),
+        setHeldSeatExpiresAtBySeatId: vi.fn(),
+        setMyHeldSeatInfoBySeatId: vi.fn(),
+      }),
+    );
+
+    const seatStatus = findSubscription(subscriptions, "get-seat-status");
+    const respond = (groupPaymentInProgress: boolean, groupId: number | null = 7) =>
+      seatStatus.callback({
+        requestId: refs.performanceSeatRequestIdsRef.current.seatStatus!,
+        data: {
+          groupId,
+          groupPaymentInProgress,
+          bookedSeatIds: [],
+          version: 1,
+          otherHoldSeats: [],
+          myHolds: [],
+          serverTime: new Date().toISOString(),
+        } as never,
+      });
+
+    act(() => respond(true));
+    expect(setGroupPaymentInProgress).toHaveBeenLastCalledWith(true);
+    expect(client.publish).toHaveBeenCalledTimes(2);
+
+    const paymentStatus = findSubscription(subscriptions, "payment-status").callback as unknown as (event: {
+      data: { groupId: number; status: string };
+    }) => void;
+    act(() => paymentStatus({ data: { groupId: 8, status: "PAYMENT_PENDING" } }));
+    expect(client.publish).toHaveBeenCalledTimes(2);
+
+    act(() => paymentStatus({ data: { groupId: 7, status: "SUCCEEDED" } }));
+    expect(client.publish).toHaveBeenCalledTimes(3);
+    expect(setGroupPaymentInProgress).toHaveBeenLastCalledWith(true);
+
+    act(() => respond(false));
+    expect(setGroupPaymentInProgress).toHaveBeenLastCalledWith(false);
+    act(() => paymentStatus({ data: { groupId: 7, status: "PAYMENT_PENDING" } }));
+    expect(setGroupPaymentInProgress).toHaveBeenLastCalledWith(true);
+
+    act(() => respond(false, null));
+    expect(setGroupPaymentInProgress).toHaveBeenLastCalledWith(false);
+    expect(unsubscribe).toHaveBeenCalledOnce();
+    act(() => paymentStatus({ data: { groupId: 7, status: "PAYMENT_PENDING" } }));
+    expect(setGroupPaymentInProgress).toHaveBeenLastCalledWith(false);
+  });
+
   it("초기 상태와 실시간 좌석 이벤트를 반영하고 구독을 정리한다", () => {
     const { client, subscriptions, unsubscribe, getEventCallback } = createClient();
     act(() => useStompStore.setState({ stompClient: client as never, connectionStatus: "connected" }));
@@ -142,6 +209,7 @@ describe("usePerformanceSeatSubscriptions", () => {
       const subscription = usePerformanceSeatSubscriptions({
         performanceId: 10,
         setGroupId,
+        setGroupPaymentInProgress: ignoreGroupPaymentStatus,
         ...requestRefs,
         handleRefreshFinish,
         setSelectedSeatIds,
@@ -296,6 +364,7 @@ describe("usePerformanceSeatSubscriptions", () => {
       usePerformanceSeatSubscriptions({
         performanceId: 10,
         setGroupId: vi.fn(),
+        setGroupPaymentInProgress: ignoreGroupPaymentStatus,
         ...requestIdRefs(),
         handleRefreshFinish: vi.fn(),
         setSelectedSeatIds: vi.fn(),
@@ -332,6 +401,7 @@ describe("usePerformanceSeatSubscriptions", () => {
       usePerformanceSeatSubscriptions({
         performanceId: 10,
         setGroupId,
+        setGroupPaymentInProgress: ignoreGroupPaymentStatus,
         ...requestRefs,
         handleRefreshFinish: vi.fn(),
         setSelectedSeatIds,

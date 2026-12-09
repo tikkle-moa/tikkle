@@ -16,6 +16,8 @@ import { usePerformanceSeatHoldPanel } from "../model/use-performance-seat-hold-
 
 interface PerformanceSeatHoldPanelProps {
   performanceId: number;
+  groupPaymentInProgress: boolean;
+  setGroupPaymentInProgress: Dispatch<SetStateAction<boolean>>;
   venueSeats: VenueSeatResponse[];
   venueSeatStates: Map<number, VenueSeatState>;
   selectedSeatIds: Set<number>;
@@ -30,6 +32,8 @@ interface PerformanceSeatHoldPanelProps {
 
 const PerformanceSeatHoldPanel = ({
   performanceId,
+  groupPaymentInProgress,
+  setGroupPaymentInProgress,
   venueSeats,
   venueSeatStates,
   selectedSeatIds,
@@ -60,6 +64,8 @@ const PerformanceSeatHoldPanel = ({
     handleCheckout,
   } = usePerformanceSeatHoldPanel({
     performanceId,
+    groupPaymentInProgress,
+    setGroupPaymentInProgress,
     venueSeats,
     venueSeatStates,
     selectedSeatIds,
@@ -72,10 +78,7 @@ const PerformanceSeatHoldPanel = ({
   });
 
   return (
-    <aside
-      aria-label="좌석 선택 및 Hold"
-      className="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-lg shadow-slate-200/60 lg:sticky lg:top-6"
-    >
+    <aside aria-label="좌석 선택 및 Hold" className="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-lg shadow-slate-200/60">
       <PerformanceSeatHoldHeader
         connectionStyle={connectionStyle}
         isConnected={isConnected}
@@ -84,7 +87,7 @@ const PerformanceSeatHoldPanel = ({
         handleRefresh={handleRefresh}
       />
 
-      <div className="space-y-3 px-3 py-4 sm:px-5">
+      <fieldset disabled={groupPaymentInProgress} className="min-w-0 space-y-3 px-3 py-4 sm:px-5">
         <PerformanceSeatHoldActions
           myHeldSeatSize={myHeldSeatInfoBySeatId.size}
           myHeldSeatTotalPrice={myHeldSeatTotalPrice}
@@ -112,7 +115,7 @@ const PerformanceSeatHoldPanel = ({
         )}
 
         <PerformanceSeatHoldInfo />
-      </div>
+      </fieldset>
 
       {groupId && <GroupChat key={`${performanceId}:${groupId}`} performanceId={performanceId} groupId={groupId} />}
     </aside>

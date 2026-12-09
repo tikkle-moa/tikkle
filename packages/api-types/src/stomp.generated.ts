@@ -33,6 +33,7 @@ export interface PerformanceSeatStatusMessage {
 export interface PerformanceSeatStatusMessageData {
   bookedSeatIds: number[];
   groupId: number | null;
+  groupPaymentInProgress: boolean;
   myHolds: VenueSeatHoldSummary[];
   otherHoldSeats: HeldSeat[];
   serverTime: string;
@@ -310,3 +311,13 @@ export interface ReservationStatusChangedEventData {
 export type ReservationStatusChangedEventType = "STATUS_CHANGED";
 
 export type PerformanceSeatEventType = PerformanceSeatEvent["type"];
+
+export interface GroupPaymentStatusEvent {
+  data: GroupPaymentStatusEventData;
+}
+
+export interface GroupPaymentStatusEventData {
+  bookerId: number;
+  groupId: number;
+  status: ReservationStatus;
+}

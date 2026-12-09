@@ -13,6 +13,8 @@ import { usePerformanceSeatSubscriptions } from "./use-performance-seat-subscrip
 
 interface UsePerformanceSeatHoldPanelProps {
   performanceId: number;
+  groupPaymentInProgress: boolean;
+  setGroupPaymentInProgress: Dispatch<SetStateAction<boolean>>;
   venueSeats: VenueSeatResponse[];
   venueSeatStates: Map<number, VenueSeatState>;
   selectedSeatIds: Set<number>;
@@ -26,6 +28,8 @@ interface UsePerformanceSeatHoldPanelProps {
 
 export const usePerformanceSeatHoldPanel = ({
   performanceId,
+  groupPaymentInProgress,
+  setGroupPaymentInProgress,
   venueSeats,
   venueSeatStates,
   selectedSeatIds,
@@ -81,6 +85,7 @@ export const usePerformanceSeatHoldPanel = ({
     setServerTimeOffset,
     setSeatOperationState,
     setGroupId,
+    setGroupPaymentInProgress,
     setBookedSeatIds,
     setHeldSeatExpiresAtBySeatId,
     setMyHeldSeatInfoBySeatId,
@@ -96,12 +101,12 @@ export const usePerformanceSeatHoldPanel = ({
   });
 
   const handleCheckout = () => {
-    if (!onCheckout) return;
+    if (!onCheckout || groupPaymentInProgress) return;
     beginReview();
   };
 
   useEffect(() => {
-    if (selectedSeatIdsToHold.length === 0) return;
+    if (groupPaymentInProgress || selectedSeatIdsToHold.length === 0) return;
 
     const timeoutId = window.setTimeout(() => {
       handleHoldSeats();
@@ -110,7 +115,7 @@ export const usePerformanceSeatHoldPanel = ({
     return () => {
       window.clearTimeout(timeoutId);
     };
-  }, [handleHoldSeats, selectedSeatIdsToHold]);
+  }, [groupPaymentInProgress, handleHoldSeats, selectedSeatIdsToHold]);
 
   return {
     isRefreshing,
@@ -122,7 +127,9 @@ export const usePerformanceSeatHoldPanel = ({
     myHeldSeatTotalPrice,
     venueSeatById,
     handleRefresh,
-    handleReleaseSeats,
+    handleReleaseSeats: () => {
+      if (!groupPaymentInProgress) handleReleaseSeats();
+    },
     visibleSeatOperationState,
     isConnected,
     connectionStyle,

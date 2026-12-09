@@ -25,6 +25,8 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 import org.junit.jupiter.api.extension.ExtendWith
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.EnumSource
 import org.mockito.Answers
 import org.mockito.ArgumentMatchers.anyDouble
 import org.mockito.ArgumentMatchers.anyString
@@ -143,7 +145,26 @@ class RedisVenueSeatHoldServiceTest {
   }
 
   @Test
-  fun `결제 중인 같은 scope의 Hold는 다른 점유로 반환한다`() {
+  fun `다른 그룹원이 결제 중이면 좌석 상태 응답에 대기 여부를 포함한다`() {
+    val groupId = 456L
+    given(groupService.getGroupId(USER_ID, PERFORMANCE_ID)).willReturn(groupId)
+    given(performanceRepository.findById(PERFORMANCE_ID)).willReturn(Optional.of(performance()))
+    given(stringRedisTemplate.opsForZSet()).willReturn(zSetOperations)
+    given(zSetOperations.rangeByScore(anyString(), anyDouble(), anyDouble())).willReturn(emptySet())
+    given(stringRedisTemplate.opsForValue()).willReturn(valueOperations)
+    given(valueOperations.get(VERSION_KEY)).willReturn("1")
+    given(
+      reservationRepository.existsByGroupIdAndBookerIdNotAndStatusIn(groupId, USER_ID, ReservationStatus.PAYMENT_IN_PROGRESS_STATUSES),
+    ).willReturn(true, false)
+    executeResult = "[]"
+
+    assertThat(service.getSeatStatus(USER_ID, PERFORMANCE_ID).groupPaymentInProgress).isTrue()
+    assertThat(service.getSeatStatus(USER_ID, PERFORMANCE_ID).groupPaymentInProgress).isFalse()
+  }
+
+  @ParameterizedTest
+  @EnumSource(value = VenueSeatHoldPhase::class, names = ["REVIEW", "PAYMENT"])
+  fun `예매 정보 확인과 결제 중인 같은 scope의 Hold는 다른 점유로 반환한다`(phase: VenueSeatHoldPhase) {
     given(performanceRepository.findById(PERFORMANCE_ID)).willReturn(Optional.of(performance()))
     given(
       reservationSeatRepository.findVenueSeatIdsByPerformanceIdAndReservationStatusIn(
@@ -158,7 +179,7 @@ class RedisVenueSeatHoldServiceTest {
       performanceId = PERFORMANCE_ID,
       venueSeatIds = listOf(101L),
       expiresAt = expiresAt,
-      phase = VenueSeatHoldPhase.PAYMENT,
+      phase = phase,
     )
     given(stringRedisTemplate.opsForZSet()).willReturn(zSetOperations)
     given(zSetOperations.rangeByScore(anyString(), anyDouble(), anyDouble())).willReturn(setOf(paymentHold.holdId))
@@ -217,13 +238,9 @@ class RedisVenueSeatHoldServiceTest {
       eventId = UUID.fromString("e5c91ae3-27d0-4b06-9660-6f303f72c12c"),
     )
 
-    assertThat(result).isEqualTo(
-      RedisVenueSeatHoldService.CancelledReservationSeatReleaseResult(
-        OutboxHoldActionResult.APPLIED,
-        version = 8L,
-        releasedVenueSeatIds = listOf(101L, 102L),
-      ),
-    )
+    assertThat(result.action).isEqualTo(OutboxHoldActionResult.APPLIED)
+    assertThat(result.version).isEqualTo(8L)
+    assertThat(result.releasedVenueSeatIds).containsExactly(101L, 102L)
   }
 
   @Test
@@ -930,15 +947,15 @@ class RedisVenueSeatHoldServiceTest {
     ).forEach { (result, expected) ->
       executeResult = result
 
-      assertThat(
-        service.finalizeVenueSeats(
-          holdId = HOLD_ID,
-          scopeId = SCOPE_ID,
-          performanceId = PERFORMANCE_ID,
-          venueSeatIds = listOf(101L),
-          eventId = UUID.randomUUID(),
-        ),
-      ).isEqualTo(expected)
+      val finalized = service.finalizeVenueSeats(
+        holdId = HOLD_ID,
+        scopeId = SCOPE_ID,
+        performanceId = PERFORMANCE_ID,
+        venueSeatIds = listOf(101L),
+        eventId = UUID.randomUUID(),
+      )
+      assertThat(finalized.action).isEqualTo(expected.action)
+      assertThat(finalized.version).isEqualTo(expected.version)
     }
   }
 

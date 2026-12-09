@@ -37,6 +37,7 @@ import org.mockito.BDDMockito.then
 import org.mockito.InjectMocks
 import org.mockito.Mock
 import org.mockito.junit.jupiter.MockitoExtension
+import org.springframework.context.ApplicationEventPublisher
 import java.math.BigDecimal
 import java.time.LocalDateTime
 import java.util.Optional
@@ -52,6 +53,8 @@ class ReservationPaymentConfirmationServiceTest {
   @Mock lateinit var redisVenueSeatHoldService: RedisVenueSeatHoldService
 
   @Mock lateinit var outboxEventService: OutboxEventService
+
+  @Mock lateinit var applicationEventPublisher: ApplicationEventPublisher
 
   @InjectMocks lateinit var service: ReservationPaymentConfirmationService
 
