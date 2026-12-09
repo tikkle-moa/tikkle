@@ -63,7 +63,17 @@ export const usePerformanceSeatMap = () => {
     setSeatOperationState((current) => (current.status === "idle" ? current : { status: "idle" }));
   }, []);
 
+  const [seatScopeVersion, setSeatScopeVersion] = useState(0);
+  const handleGroupChange = () => {
+    setSelectedSeatIds(new Set());
+    setVenueSeatStates(new Map());
+    setSeatOperationState({ status: "idle" });
+    setSeatScopeVersion((version) => version + 1);
+  };
+
   return {
+    seatScopeVersion,
+    handleGroupChange,
     selectedSeatIds,
     setSelectedSeatIds,
     seatOperationState,

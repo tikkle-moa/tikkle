@@ -32,16 +32,11 @@ const PerformanceSeatMap = ({ performance, venueDetail, onCheckout }: Performanc
     toggleSeat,
     toggleHeldSeats,
     selectSeats,
+    seatScopeVersion,
+    handleGroupChange,
   } = usePerformanceSeatMap();
 
   const [groupPaymentInProgress, setGroupPaymentInProgress] = useState(false);
-  const [seatScopeVersion, setSeatScopeVersion] = useState(0);
-  const handleGroupChange = () => {
-    setSelectedSeatIds(new Set());
-    setVenueSeatStates(new Map());
-    setSeatOperationState({ status: "idle" });
-    setSeatScopeVersion((version) => version + 1);
-  };
 
   const isAvailable = performance.status === "AVAILABLE";
 
