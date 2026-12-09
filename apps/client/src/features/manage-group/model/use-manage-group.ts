@@ -29,7 +29,6 @@ export const useManageGroup = ({ group, onLeave }: UseManageGroupProps) => {
       return data.data;
     },
     onSuccess: (membership) => {
-      queryClient.setQueryData(GROUP_QUERY_KEYS.detail(groupId), membership);
       queryClient.setQueryData(GROUP_QUERY_KEYS.current(membership.performanceId), membership);
       toast.success("그룹원을 내보냈습니다.");
     },
@@ -46,7 +45,6 @@ export const useManageGroup = ({ group, onLeave }: UseManageGroupProps) => {
     },
     onSuccess: (membership) => {
       queryClient.setQueryData(GROUP_QUERY_KEYS.current(membership.performanceId), null);
-      queryClient.removeQueries({ queryKey: GROUP_QUERY_KEYS.detail(groupId) });
       toast.success("그룹에서 나왔습니다.");
       onLeave?.();
     },

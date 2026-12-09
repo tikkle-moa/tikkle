@@ -101,31 +101,6 @@ class GroupController(private val groupService: GroupService) {
       ErrorResponseItem(ErrorCode.BAD_REQUEST),
       ErrorResponseItem(ErrorCode.UNAUTHORIZED),
       ErrorResponseItem(ErrorCode.FORBIDDEN),
-      ErrorResponseItem(ErrorCode.NOT_FOUND, description = "그룹 또는 초대 코드를 찾을 수 없음"),
-      ErrorResponseItem(ErrorCode.CONFLICT, description = "만료·정원 초과·중복 가입"),
-    ],
-  )
-  @PostMapping("/{groupId}/join")
-  fun joinGroup(
-    @PathVariable("groupId") @Positive groupId: Long,
-    @Valid @RequestBody request: JoinGroupRequest,
-    @AuthenticationPrincipal loginUser: LoginUserResult,
-  ): ResponseEntity<ApiResponse.Success<GroupMembershipResponse>> {
-    val result = groupService.joinGroup(loginUser.userId, groupId, request.inviteCode)
-
-    return ResponseEntity.ok(ApiResponse.ok(result))
-  }
-
-  @Operation(
-    summary = "초대 코드로 그룹 참여",
-    responses = [SwaggerApiResponse(responseCode = "200", description = "그룹 참여 성공")],
-    security = [SecurityRequirement(name = "access_token")],
-  )
-  @ErrorResponse(
-    responses = [
-      ErrorResponseItem(ErrorCode.BAD_REQUEST),
-      ErrorResponseItem(ErrorCode.UNAUTHORIZED),
-      ErrorResponseItem(ErrorCode.FORBIDDEN),
       ErrorResponseItem(ErrorCode.NOT_FOUND, description = "초대 코드를 찾을 수 없음"),
       ErrorResponseItem(ErrorCode.CONFLICT, description = "만료·정원 초과·중복 가입"),
     ],

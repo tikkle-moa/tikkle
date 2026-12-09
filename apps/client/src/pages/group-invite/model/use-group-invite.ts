@@ -1,24 +1,19 @@
 import { useEffect, useRef } from "react";
 import toast from "react-hot-toast";
-import { generatePath, useNavigate, useParams, useSearchParams } from "react-router";
+import { generatePath, useNavigate, useSearchParams } from "react-router";
 
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
 import { apiClient } from "@shared/api";
 import { ROUTE_PATHS } from "@shared/config/router.config";
 
-import { GROUP_QUERY_KEYS, GroupApiError, createGroupRequestError, useGroup } from "@entities/group";
+import { GROUP_QUERY_KEYS, createGroupRequestError } from "@entities/group";
 
 export const useGroupInvite = () => {
-  const { groupId: groupIdParam } = useParams();
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const groupId = Number(groupIdParam);
-  const isParamValid = Number.isInteger(groupId) && groupId > 0;
   const inviteCode = searchParams.get("inviteCode");
-  const groupQuery = useGroup(groupId, isParamValid);
-  const group = groupQuery.data;
   const attemptedJoinRef = useRef(false);
 
   const joinMutation = useMutation({
@@ -30,7 +25,6 @@ export const useGroupInvite = () => {
       return data.data;
     },
     onSuccess: (membership) => {
-      queryClient.setQueryData(GROUP_QUERY_KEYS.detail(membership.groupId), membership);
       queryClient.setQueryData(GROUP_QUERY_KEYS.current(membership.performanceId), membership);
       void queryClient.invalidateQueries({ queryKey: GROUP_QUERY_KEYS.current(membership.performanceId) });
       navigate(generatePath(ROUTE_PATHS.PERFORMANCE_DETAIL, { performanceId: String(membership.performanceId) }), { replace: true });
@@ -44,24 +38,13 @@ export const useGroupInvite = () => {
 
   useEffect(() => {
     if (!inviteCode || attemptedJoinRef.current) return;
-    const canJoin = !groupIdParam || (isParamValid && groupQuery.error instanceof GroupApiError && groupQuery.error.status === 403);
-    if (!canJoin) return;
 
     attemptedJoinRef.current = true;
     requestJoin(inviteCode);
-  }, [groupIdParam, groupQuery.error, inviteCode, isParamValid, requestJoin]);
-
-  useEffect(() => {
-    if (!group) return;
-    navigate(generatePath(ROUTE_PATHS.PERFORMANCE_DETAIL, { performanceId: String(group.performanceId) }), { replace: true });
-  }, [group, navigate]);
+  }, [inviteCode, requestJoin]);
 
   return {
-    isPending:
-      Boolean(group) ||
-      (isParamValid && groupQuery.isPending) ||
-      joinMutation.isPending ||
-      Boolean(inviteCode && !groupIdParam && joinMutation.isIdle),
-    errorMessage: joinMutation.error?.message ?? groupQuery.error?.message,
+    isPending: joinMutation.isPending || Boolean(inviteCode && joinMutation.isIdle),
+    errorMessage: joinMutation.error?.message,
   };
 };

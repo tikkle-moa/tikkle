@@ -53,18 +53,10 @@ class GroupService(
   }
 
   @Transactional
-  fun joinGroup(userId: Long, groupId: Long, inviteCode: String): GroupMembershipResponse = joinGroupInternal(userId, inviteCode, groupId)
-
-  @Transactional
-  fun joinGroupByInviteCode(userId: Long, inviteCode: String): GroupMembershipResponse = joinGroupInternal(userId, inviteCode, null)
-
-  private fun joinGroupInternal(userId: Long, inviteCode: String, expectedGroupId: Long?): GroupMembershipResponse {
+  fun joinGroupByInviteCode(userId: Long, inviteCode: String): GroupMembershipResponse {
     val user = requireUserForUpdate(userId)
     val group = groupRepository.findByInviteCodeForUpdate(inviteCode.trim().lowercase())
       ?: throw CustomException(ErrorCode.NOT_FOUND, "초대 코드에 해당하는 그룹을 찾을 수 없습니다.")
-    if (expectedGroupId != null && group.id != expectedGroupId) {
-      throw CustomException(ErrorCode.NOT_FOUND, "초대 코드에 해당하는 그룹을 찾을 수 없습니다.")
-    }
     if (!group.expiresAt.isAfter(nowUtc())) {
       throw CustomException(ErrorCode.CONFLICT, "만료된 그룹에는 참여할 수 없습니다.")
     }

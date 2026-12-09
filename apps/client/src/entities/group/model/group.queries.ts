@@ -23,22 +23,3 @@ export const useCurrentGroup = (performanceId: number, enabled = true) =>
     staleTime: 0,
     refetchOnWindowFocus: true,
   });
-
-export const useGroup = (groupId: number, enabled = true) =>
-  useQuery({
-    queryKey: GROUP_QUERY_KEYS.detail(groupId),
-    enabled: enabled && Number.isInteger(groupId) && groupId > 0,
-    queryFn: async () => {
-      const { data, error, response } = await apiClient.GET("/api/groups/{groupId}", {
-        params: { path: { groupId } },
-      });
-
-      if (!response.ok || error || !data) {
-        throw createGroupRequestError(error, response.status, "그룹 정보를 불러오지 못했습니다.");
-      }
-
-      return data.data;
-    },
-    staleTime: 0,
-    refetchOnWindowFocus: true,
-  });

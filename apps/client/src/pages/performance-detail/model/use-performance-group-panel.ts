@@ -22,7 +22,6 @@ export const usePerformanceGroupPanel = ({ performanceId, onGroupChange }: UsePe
 
   const openGroup = (group: NonNullable<typeof groupQuery.data>) => {
     queryClient.setQueryData(GROUP_QUERY_KEYS.current(group.performanceId), group);
-    queryClient.setQueryData(GROUP_QUERY_KEYS.detail(group.groupId), group);
     setInviteCode("");
     if (group.performanceId !== performanceId) {
       navigate(generatePath(ROUTE_PATHS.PERFORMANCE_DETAIL, { performanceId: String(group.performanceId) }));
