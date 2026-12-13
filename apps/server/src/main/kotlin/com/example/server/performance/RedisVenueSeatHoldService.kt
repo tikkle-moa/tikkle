@@ -59,6 +59,12 @@ class RedisVenueSeatHoldService(
       )
       val otherHeldSeats = findOtherHeldSeats(scopeId, performanceId)
       val myHolds = findMyHolds(scopeId, groupId, userId, performanceId)
+      val groupPaymentInProgress = groupId != null &&
+        reservationRepository.existsByGroupIdAndBookerIdNotAndStatusIn(
+          groupId,
+          userId,
+          ReservationStatus.PAYMENT_IN_PROGRESS_STATUSES,
+        )
       val afterVersion = getCurrentVersion(performanceId)
 
       if (beforeVersion == afterVersion) {
@@ -69,6 +75,7 @@ class RedisVenueSeatHoldService(
           bookedSeatIds = bookedSeatIds,
           otherHoldSeats = otherHeldSeats,
           myHolds = myHolds,
+          groupPaymentInProgress = groupPaymentInProgress,
         )
       }
     }

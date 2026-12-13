@@ -17,6 +17,7 @@ import com.example.server.reservation.repository.ReservationRepository
 import com.example.server.reservation.repository.ReservationSeatRepository
 import com.example.server.reservation.types.ReservationStatus
 import com.example.server.venue.repository.VenueSeatRepository
+import org.springframework.context.ApplicationEventPublisher
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Propagation
 import org.springframework.transaction.annotation.Transactional
@@ -29,6 +30,7 @@ class ReservationPaymentConfirmationService(
   private val venueSeatRepository: VenueSeatRepository,
   private val redisVenueSeatHoldService: RedisVenueSeatHoldService,
   private val outboxEventService: OutboxEventService,
+  private val applicationEventPublisher: ApplicationEventPublisher,
 ) {
   @Transactional(propagation = Propagation.REQUIRES_NEW)
   fun begin(userId: Long, paymentKey: String, orderId: String, amount: Int): PaymentConfirmationStart {
@@ -142,6 +144,7 @@ class ReservationPaymentConfirmationService(
     }
 
     reservation.status = ReservationStatus.PAYMENT_CONFIRMING
+    applicationEventPublisher.recordGroupPaymentStatus(reservation)
     reservation.paymentAttemptKey = paymentKey
     reservation.paymentConfirmingAt = LocalDateTime.now()
 
@@ -197,6 +200,7 @@ class ReservationPaymentConfirmationService(
       !reservation.paymentExpiresAt.isAfter(LocalDateTime.now())
     ) {
       reservation.status = ReservationStatus.REFUND_REQUIRED
+      applicationEventPublisher.recordGroupPaymentStatus(reservation)
 
       return PaymentConfirmationCompletion.RefundRequired(
         holds = holds,
@@ -218,6 +222,7 @@ class ReservationPaymentConfirmationService(
       )
     ) {
       reservation.status = ReservationStatus.REFUND_REQUIRED
+      applicationEventPublisher.recordGroupPaymentStatus(reservation)
 
       return PaymentConfirmationCompletion.RefundRequired(
         holds = holds,
@@ -225,6 +230,7 @@ class ReservationPaymentConfirmationService(
     }
 
     reservation.status = ReservationStatus.SUCCEEDED
+    applicationEventPublisher.recordGroupPaymentStatus(reservation)
     reservation.paymentKey = attempt.paymentKey
 
     reservationSeatRepository.saveAll(
@@ -268,6 +274,7 @@ class ReservationPaymentConfirmationService(
     }
 
     reservation.status = ReservationStatus.REFUND_REQUIRED
+    applicationEventPublisher.recordGroupPaymentStatus(reservation)
     return true
   }
 
@@ -290,6 +297,7 @@ class ReservationPaymentConfirmationService(
     )
 
     reservation.status = ReservationStatus.REFUNDED
+    applicationEventPublisher.recordGroupPaymentStatus(reservation)
 
     holds?.holdDetails?.forEach { hold ->
       outboxEventService.recordReleasedSeats(
@@ -344,6 +352,7 @@ class ReservationPaymentConfirmationService(
     )
 
     reservation.status = ReservationStatus.FAILED
+    applicationEventPublisher.recordGroupPaymentStatus(reservation)
 
     holds?.holdDetails?.forEach { hold ->
       outboxEventService.recordReleasedSeats(

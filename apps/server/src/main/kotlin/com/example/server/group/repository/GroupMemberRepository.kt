@@ -8,6 +8,16 @@ import org.springframework.data.repository.query.Param
 interface GroupMemberRepository : JpaRepository<GroupMember, Long> {
   @Query(
     """
+    SELECT groupMember.member.id
+    FROM GroupMember groupMember
+    WHERE groupMember.group.id = :groupId
+      AND groupMember.group.expiresAt > CURRENT_TIMESTAMP
+    """,
+  )
+  fun findActiveMemberIds(@Param("groupId") groupId: Long): List<Long>
+
+  @Query(
+    """
     SELECT groupMember.group.id
     FROM GroupMember groupMember
     WHERE groupMember.member.id = :userId

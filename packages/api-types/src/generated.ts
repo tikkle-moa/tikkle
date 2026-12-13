@@ -89,7 +89,24 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
-  "/api/groups/{groupId}/join": {
+  "/api/groups/current": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** 공연 회차의 내 활성 그룹 조회 */
+    get: operations["getCurrentGroup"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/groups/join": {
     parameters: {
       query?: never;
       header?: never;
@@ -99,7 +116,7 @@ export interface paths {
     get?: never;
     put?: never;
     /** 초대 코드로 그룹 참여 */
-    post: operations["joinGroup"];
+    post: operations["joinGroupByInviteCode"];
     delete?: never;
     options?: never;
     head?: never;
@@ -590,6 +607,12 @@ export interface components {
       success: true;
       data: components["schemas"]["GroupMembershipResponse"];
     };
+    /** Success */
+    SuccessCurrentGroupResponse: {
+      /** @enum {boolean} */
+      success: true;
+      data: components["schemas"]["GroupMembershipResponse"] | null;
+    };
     /** JoinGroupRequest */
     JoinGroupRequest: {
       inviteCode: string;
@@ -706,6 +729,7 @@ export interface components {
     MyReservationResponse: {
       /** Format: int64 */
       id: number;
+      group?: components["schemas"]["ReservationGroupResponse"] | null;
       concertTitle: string;
       posterUrl: string | null;
       performanceName: string;
@@ -720,6 +744,15 @@ export interface components {
       status: components["schemas"]["ReservationStatus"];
       /** Format: date-time */
       createdAt: string;
+    };
+    ReservationGroupResponse: {
+      groupId: number;
+      members: components["schemas"]["ReservationGroupMemberResponse"][];
+    };
+    ReservationGroupMemberResponse: {
+      userId: number;
+      nickname: string;
+      profileImageUrl: string | null;
     };
     /** ReservationSeatResponse */
     ReservationSeatResponse: {
@@ -1262,13 +1295,11 @@ export interface operations {
       };
     };
   };
-  joinGroup: {
+  joinGroupByInviteCode: {
     parameters: {
       query?: never;
       header?: never;
-      path: {
-        groupId: number;
-      };
+      path?: never;
       cookie?: never;
     };
     requestBody: {
@@ -1292,15 +1323,6 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          /**
-           * @example {
-           *       "success": false,
-           *       "error": {
-           *         "code": 400,
-           *         "message": "잘못된 요청입니다."
-           *       }
-           *     }
-           */
           "application/json": components["schemas"]["Failure"];
         };
       };
@@ -1310,15 +1332,6 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          /**
-           * @example {
-           *       "success": false,
-           *       "error": {
-           *         "code": 401,
-           *         "message": "인증이 필요합니다."
-           *       }
-           *     }
-           */
           "application/json": components["schemas"]["Failure"];
         };
       };
@@ -1328,33 +1341,15 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          /**
-           * @example {
-           *       "success": false,
-           *       "error": {
-           *         "code": 403,
-           *         "message": "접근 권한이 필요합니다."
-           *       }
-           *     }
-           */
           "application/json": components["schemas"]["Failure"];
         };
       };
-      /** @description 그룹 또는 초대 코드를 찾을 수 없음 */
+      /** @description 초대 코드를 찾을 수 없음 */
       404: {
         headers: {
           [name: string]: unknown;
         };
         content: {
-          /**
-           * @example {
-           *       "success": false,
-           *       "error": {
-           *         "code": 404,
-           *         "message": "대상을 찾을 수 없습니다."
-           *       }
-           *     }
-           */
           "application/json": components["schemas"]["Failure"];
         };
       };
@@ -1364,15 +1359,6 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          /**
-           * @example {
-           *       "success": false,
-           *       "error": {
-           *         "code": 409,
-           *         "message": "예상치 못한 충돌이 발생했습니다."
-           *       }
-           *     }
-           */
           "application/json": components["schemas"]["Failure"];
         };
       };
@@ -2419,6 +2405,38 @@ export interface operations {
            *       }
            *     }
            */
+          "application/json": components["schemas"]["Failure"];
+        };
+      };
+    };
+  };
+  getCurrentGroup: {
+    parameters: {
+      query: {
+        /** Format: int64 */
+        performanceId: number;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description 활성 그룹 조회 성공 */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["SuccessCurrentGroupResponse"];
+        };
+      };
+      /** @description 인증이 필요합니다. */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
           "application/json": components["schemas"]["Failure"];
         };
       };

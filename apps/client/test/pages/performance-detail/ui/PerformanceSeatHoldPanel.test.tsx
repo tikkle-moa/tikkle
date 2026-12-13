@@ -44,11 +44,18 @@ const createPanelState = () => ({
   handleCheckout: vi.fn(),
 });
 
-const renderPanel = ({ onCheckout = vi.fn(), onHoldSeatToggle = vi.fn(), selectedSeatIds = new Set<number>() } = {}) =>
+const renderPanel = ({
+  onCheckout = vi.fn(),
+  onHoldSeatToggle = vi.fn(),
+  selectedSeatIds = new Set<number>(),
+  groupPaymentInProgress = false,
+} = {}) =>
   render(
     <MemoryRouter>
       <PerformanceSeatHoldPanel
         performanceId={1}
+        groupPaymentInProgress={groupPaymentInProgress}
+        setGroupPaymentInProgress={vi.fn()}
         venueSeats={[seat]}
         venueSeatStates={new Map()}
         selectedSeatIds={selectedSeatIds}
@@ -87,6 +94,24 @@ describe("PerformanceSeatHoldPanel", () => {
     expect(screen.getByRole("region", { name: "좌석 점유 안내" })).toBeInTheDocument();
     expect(mockUsePerformanceSeatHoldPanel).toHaveBeenCalledWith(expect.objectContaining({ performanceId: 1, venueSeats: [seat] }));
     expect(mockUsePerformanceSeatHoldPanel).toHaveBeenCalledWith(expect.objectContaining({ onCheckout: expect.any(Function) }));
+  });
+
+  it("그룹 결제를 기다리는 동안 좌석 해제는 막고 채팅을 표시한다", async () => {
+    const user = userEvent.setup();
+    const handleReleaseSeats = vi.fn();
+    mockUsePerformanceSeatHoldPanel.mockReturnValue({
+      ...createPanelState(),
+      groupId: 7,
+      selectedSeatIdsToRelease: [1],
+      handleReleaseSeats,
+    });
+    renderPanel({ groupPaymentInProgress: true });
+
+    const releaseButton = screen.getByRole("button", { name: "점유 해제 · 1석" });
+    expect(releaseButton).toBeDisabled();
+    await user.click(releaseButton);
+    expect(handleReleaseSeats).not.toHaveBeenCalled();
+    expect(screen.getByTestId("group-chat")).toBeInTheDocument();
   });
 
   it("선택한 내 점유 좌석을 해제한다", async () => {
@@ -229,6 +254,8 @@ describe("PerformanceSeatHoldPanel", () => {
       <MemoryRouter>
         <PerformanceSeatHoldPanel
           performanceId={1}
+          groupPaymentInProgress={false}
+          setGroupPaymentInProgress={vi.fn()}
           venueSeats={[seat]}
           venueSeatStates={new Map()}
           selectedSeatIds={new Set()}

@@ -63,7 +63,15 @@ class StompAuthenticationChannelInterceptor(
       throw AccessDeniedException("유효하지 않은 인증 세션입니다.")
     }
 
+    val destination = accessor.destination.orEmpty()
+    if (accessor.command == StompCommand.SEND && !destination.startsWith("/api/")) {
+      throw AccessDeniedException("애플리케이션 경로에만 메시지를 전송할 수 있습니다.")
+    }
+
     try {
+      if (accessor.command == StompCommand.SUBSCRIBE && destination.startsWith("/queue/")) {
+        throw AccessDeniedException("개인 큐는 /user/queue 경로로 구독해야 합니다.")
+      }
       validateTopicSubscription(accessTokenPayload, accessor)
     } catch (exception: AccessDeniedException) {
       sendSubscriptionFailure(authentication, accessor, exception)

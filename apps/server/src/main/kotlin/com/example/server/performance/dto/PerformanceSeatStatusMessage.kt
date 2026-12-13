@@ -14,6 +14,7 @@ data class PerformanceSeatStatusMessageData(
   val bookedSeatIds: List<Long>,
   val otherHoldSeats: List<HeldSeat>,
   val myHolds: List<VenueSeatHoldSummary>,
+  val groupPaymentInProgress: Boolean = false,
 ) {
   data class HeldSeat(val id: Long, val expiresAt: LocalDateTime)
 }

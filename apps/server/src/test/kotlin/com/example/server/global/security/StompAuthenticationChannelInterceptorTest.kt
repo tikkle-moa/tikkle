@@ -75,11 +75,41 @@ class StompAuthenticationChannelInterceptorTest {
       val message = stompMessage(
         command = StompCommand.SEND,
         authentication = authentication(payload),
+        destination = "/api/groups/chat",
       )
 
       val result = interceptor.preSend(message, channel)
 
       assertSame(message, result)
+    }
+
+    @Test
+    fun `클라이언트는 그룹 결제 알림을 브로커에 직접 보낼 수 없다`() {
+      val payload = validPayload()
+      mockStoredSession(payload)
+      val message = stompMessage(
+        command = StompCommand.SEND,
+        authentication = authentication(payload),
+        destination = "/user/queue/groups/7/payment-status",
+      )
+
+      assertThrows<AccessDeniedException> { interceptor.preSend(message, channel) }
+    }
+
+    @Test
+    fun `브로커 개인 큐를 직접 구독하면 접근 거부를 전송한다`() {
+      val payload = validPayload()
+      mockStoredSession(payload)
+      val message = stompMessage(
+        command = StompCommand.SUBSCRIBE,
+        authentication = authentication(payload),
+        destination = "/queue/groups/7/payment-status",
+      )
+
+      val failure = assertSubscriptionFailure(message)
+
+      assertEquals("개인 큐는 /user/queue 경로로 구독해야 합니다.", failure.error.message)
+      then(groupService).shouldHaveNoInteractions()
     }
 
     @Test

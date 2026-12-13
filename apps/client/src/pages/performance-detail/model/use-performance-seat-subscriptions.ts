@@ -13,6 +13,7 @@ interface UsePerformanceSeatSubscriptionsProps {
   setServerTimeOffset: Dispatch<SetStateAction<number>>;
   setSeatOperationState: Dispatch<SetStateAction<SeatOperationState>>;
   setGroupId: Dispatch<SetStateAction<number | null>>;
+  setGroupPaymentInProgress: Dispatch<SetStateAction<boolean>>;
   setBookedSeatIds: Dispatch<SetStateAction<Set<number>>>;
   setHeldSeatExpiresAtBySeatId: Dispatch<SetStateAction<Map<number, Date>>>;
   setMyHeldSeatInfoBySeatId: Dispatch<SetStateAction<Map<number, MyHeldSeatInfo>>>;
@@ -26,6 +27,7 @@ export const usePerformanceSeatSubscriptions = ({
   setServerTimeOffset,
   setSeatOperationState,
   setGroupId,
+  setGroupPaymentInProgress,
   setBookedSeatIds,
   setHeldSeatExpiresAtBySeatId,
   setMyHeldSeatInfoBySeatId,
@@ -60,10 +62,20 @@ export const usePerformanceSeatSubscriptions = ({
     setSelectedSeatIds(new Set());
     setServerTimeOffset(0);
     setGroupId(null);
+    setGroupPaymentInProgress(false);
     setBookedSeatIds(new Set());
     setHeldSeatExpiresAtBySeatId(new Map());
     setMyHeldSeatInfoBySeatId(new Map());
-  }, [performanceId, setBookedSeatIds, setGroupId, setHeldSeatExpiresAtBySeatId, setMyHeldSeatInfoBySeatId, setSelectedSeatIds, setServerTimeOffset]);
+  }, [
+    performanceId,
+    setBookedSeatIds,
+    setGroupId,
+    setGroupPaymentInProgress,
+    setHeldSeatExpiresAtBySeatId,
+    setMyHeldSeatInfoBySeatId,
+    setSelectedSeatIds,
+    setServerTimeOffset,
+  ]);
 
   useEffect(() => {
     if (!isConnected || !stompClient) return;
@@ -76,6 +88,33 @@ export const usePerformanceSeatSubscriptions = ({
         pathParams: { performanceId },
         command: { requestId },
       });
+    };
+
+    let paymentSubscription: { unsubscribe: () => void } | undefined;
+    let subscribedGroupId: number | null = null;
+
+    const updatePaymentSubscription = (groupId: number | null) => {
+      if (groupId === subscribedGroupId) return;
+      paymentSubscription?.unsubscribe();
+      paymentSubscription = undefined;
+      subscribedGroupId = groupId;
+      if (groupId === null) return;
+
+      paymentSubscription = stompClient.subscribe({
+        path: "/groups/{groupId}/payment-status",
+        pathParams: { groupId },
+        callback: ({ data }) => {
+          if (data.groupId !== subscribedGroupId) return;
+          if (data.status === "PAYMENT_PENDING" || data.status === "PAYMENT_CONFIRMING") {
+            setGroupPaymentInProgress(true);
+            setSelectedSeatIds(new Set());
+          }
+          requestSeatStatus();
+        },
+      });
+
+      // 결제 알림 구독 전에 상태가 바뀌었을 수 있으므로 한 번 더 확인한다.
+      requestSeatStatus();
     };
 
     const seatStatusSubscription = stompClient.subscribe({
@@ -101,6 +140,9 @@ export const usePerformanceSeatSubscriptions = ({
         const serverTime = Date.parse(message.data.serverTime);
         if (Number.isFinite(serverTime)) setServerTimeOffset(serverTime - Date.now());
         setGroupId(message.data.groupId);
+        setGroupPaymentInProgress(message.data.groupPaymentInProgress === true);
+        if (message.data.groupPaymentInProgress) setSelectedSeatIds(new Set());
+        updatePaymentSubscription(message.data.groupId ?? null);
         setBookedSeatIds(new Set(message.data.bookedSeatIds));
         setHeldSeatExpiresAtBySeatId(new Map(message.data.otherHoldSeats.map(({ id, expiresAt }) => [id, new Date(expiresAt)])));
         setMyHeldSeatInfoBySeatId(
@@ -192,6 +234,8 @@ export const usePerformanceSeatSubscriptions = ({
     requestSeatStatus();
 
     return () => {
+      subscribedGroupId = null;
+      paymentSubscription?.unsubscribe();
       seatStatusSubscription.unsubscribe();
       seatEventSubscription.unsubscribe();
     };
@@ -201,6 +245,7 @@ export const usePerformanceSeatSubscriptions = ({
     performanceId,
     performanceSeatRequestIdsRef,
     setGroupId,
+    setGroupPaymentInProgress,
     setBookedSeatIds,
     setMyHeldSeatInfoBySeatId,
     setHeldSeatExpiresAtBySeatId,

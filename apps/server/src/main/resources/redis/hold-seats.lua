@@ -61,6 +61,8 @@ for _, activeHoldId in ipairs(activeHoldIds) do
       key = activeHoldDetailKey,
       detail = activeHoldDetail,
     })
+  elseif phase == 'PAYMENT' and not mayResetReview then
+    return '1:0'
   elseif phase ~= 'HOLDING' and phase ~= 'PAYMENT' and phase ~= 'SUPERSEDED' then
     return '1:0'
   end

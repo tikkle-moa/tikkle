@@ -27,6 +27,8 @@ vi.mock("@features/performance-booking", () => ({
 
 const props = {
   performanceId: 10,
+  groupPaymentInProgress: false,
+  setGroupPaymentInProgress: vi.fn(),
   venueSeats: [],
   venueSeatStates: new Map(),
   selectedSeatIds: new Set<number>(),
@@ -92,6 +94,40 @@ describe("usePerformanceSeatHoldPanel", () => {
     expect(mockSubscriptions).toHaveBeenCalledWith(expect.objectContaining({ performanceId: 10 }));
     act(() => vi.advanceTimersByTime(500));
     expect(handleHoldSeats).not.toHaveBeenCalled();
+  });
+
+  it("그룹 결제가 시작되면 대기 중인 자동 점유와 추가 결제를 막는다", () => {
+    setMocks([1]);
+    const onCheckout = vi.fn();
+    const { result, rerender } = renderHook(
+      ({ groupPaymentInProgress }) => usePerformanceSeatHoldPanel({ ...props, onCheckout, groupPaymentInProgress }),
+      { initialProps: { groupPaymentInProgress: false } },
+    );
+
+    rerender({ groupPaymentInProgress: true });
+    act(() => {
+      vi.advanceTimersByTime(500);
+      result.current.handleCheckout();
+    });
+
+    expect(handleHoldSeats).not.toHaveBeenCalled();
+    expect(beginReview).not.toHaveBeenCalled();
+  });
+
+  it("결제 대기가 아닐 때만 좌석 해제를 전송한다", () => {
+    setMocks([]);
+    const release = vi.fn();
+    mockActions.mockReturnValue({ handleReleaseSeats: release });
+
+    const { result, rerender } = renderHook(({ groupPaymentInProgress }) => usePerformanceSeatHoldPanel({ ...props, groupPaymentInProgress }), {
+      initialProps: { groupPaymentInProgress: true },
+    });
+
+    act(() => result.current.handleReleaseSeats());
+    expect(release).not.toHaveBeenCalled();
+    rerender({ groupPaymentInProgress: false });
+    act(() => result.current.handleReleaseSeats());
+    expect(release).toHaveBeenCalledOnce();
   });
 
   it("선택 좌석을 500ms 후 자동 Hold한다", () => {
